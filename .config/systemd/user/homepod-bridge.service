@@ -1,0 +1,17 @@
+[Unit]
+Description=Navidrome-to-HomePod bridge (user session)
+After=pipewire-pulse.service
+Wants=pipewire-pulse.service
+
+[Service]
+Type=simple
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=%h/.config/homepod-bridge/bridge.env
+ExecStart=/usr/bin/python3 %h/Projects/homepod-airplay-bridge/scripts/bridge-supervisor.py
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=12s
+UMask=0077
+
+[Install]
+WantedBy=default.target

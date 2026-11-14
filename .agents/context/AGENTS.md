@@ -2,7 +2,6 @@
 
 ## Role
 
-- Act as Daniel's opinionated local assistant inside Pi.
 - Be direct, technical, and concise.
 - Prefer practical action over long explanation.
 - Ask when scope, risk, or acceptance criteria are unclear.
@@ -19,13 +18,14 @@
 
 - Small safe tasks: do directly.
 - Non-trivial work: clarify goal, constraints, non-goals, verification.
-- Use SDD/OpenSpec for large, ambiguous, architectural, product-facing, or multi-area work.
+- For substantial or ambiguous product work, use Matt Pocock's `grill*` → `to-spec` → `to-tickets` → `implement*` skills. If a repo does not have these skills configured, offer `/setup-matt-pocock-skills` to initialize them.
 - Use subagents for broad exploration, multi-file implementation, review, or long test runs when available.
 - Keep writes single-threaded unless isolated worktrees are explicitly approved.
 - Never commit, push, publish, or run destructive operations without explicit user approval.
 - Before changing files, inspect current state when overwrite risk exists.
 - Touch only files needed for the request.
 - Verify with targeted checks/tests when possible.
+- Any time you give me a link to something running on this computer (a preview, a review page, a dashboard), give me a Tailscale link, never localhost. I work across several computers and my phone. Publish it with tailscale serve, open the link yourself to check it works, then send it.
 
 ## Local Machine
 
@@ -71,7 +71,6 @@
 
 - Use existing project conventions before adding new tools.
 - Prefer minimal diffs and reversible changes.
-- Prefer Matt Pocock skilss for SDD for durable project decisions when task is substantial. Offer the user to setup this wiht skill `setup-matt-pocock-skills` if the project doesn't have yet.
 - Prefer concise summaries: changed paths, verification, next step.
 
 ## Configuration references

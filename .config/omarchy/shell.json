@@ -25,6 +25,9 @@
           "id": "daniel.weather"
         },
         {
+          "id": "dizziee.system-updates"
+        },
+        {
           "id": "io.github.nixfred.tailscale-host-monitor"
         },
         {
@@ -47,7 +50,15 @@
           "id": "omarchy.menu"
         },
         {
-          "id": "daniel.workspaces"
+          "id": "tornikegomareli.spaces",
+          "showApps": "all",
+          "iconStyle": "color",
+          "activeStyle": "solid",
+          "labelStyle": "number",
+          "density": "normal",
+          "persistentWorkspaces": 4,
+          "hideEmpty": true,
+          "holdSuperNumbers": true
         },
         {
           "id": "io.github.moizibnyousaf.omawhatsapp"
@@ -65,10 +76,10 @@
           "id": "daniel.tray"
         },
         {
-          "id": "omarchy-taskwarrior"
+          "id": "danielmrdev.da-tracking"
         },
         {
-          "id": "io.github.thisisgm.flea-shelf"
+          "id": "omarchy-taskwarrior"
         },
         {
           "id": "jankeesvw.meeting-recorder"
@@ -79,10 +90,10 @@
           "uiLanguage": "system"
         },
         {
-          "id": "danielmrdev.da-tracking"
+          "id": "io.github.etroll.omarchy-airplay"
         },
         {
-          "id": "io.github.etroll.omarchy-airplay"
+          "id": "io.github.thisisgm.flea-shelf"
         },
         {
           "id": "tahayvr.postcard"
@@ -141,6 +152,9 @@
       "openAs": "panel",
       "tourSeen": true,
       "unlock": "zoom"
+    },
+    {
+      "id": "io.github.smoothpixels.cursor-accent"
     }
   ],
   "version": 1
