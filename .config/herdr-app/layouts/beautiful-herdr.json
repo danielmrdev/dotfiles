@@ -38,13 +38,6 @@
                   "size": { "weight": 1 },
                   "min": 90,
                   "content": { "mod": "bh-space-folders" }
-                },
-                {
-                  "id": "agents",
-                  "type": "block",
-                  "size": { "weight": 1 },
-                  "min": 90,
-                  "content": { "mod": "bh-agents" }
                 }
               ]
             },

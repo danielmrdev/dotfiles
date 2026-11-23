@@ -1,6 +1,6 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { spaces, panes, agents, terminals, focused, run, openOverlay, theme, window, layout, settings, nextCommand } from "herdr";
+import { spaces, panes, agents, terminals, focused, run, openOverlay, notify, theme, window, layout, settings, nextCommand } from "herdr";
 import { namer } from "./name.js";
 
 // With the focus list showing (bh-focus), an agent settled there isn't news: its done is left out.
@@ -71,6 +71,48 @@ export default class Tabs extends View {
       .when(["working", "blocked", "done"].includes(a.status) && news, el => el.child(mark(t, a.status)));
   }
 
+  // The Issues pane: opened from the rightmost pane of this tab, so it always
+  // lands at the far right; a pane already open here is focused instead.
+  openIssues(cx) {
+    try {
+      const ps = panes(), space = spaces().find((s) => s.active), tab = space?.tabs?.find((t) => t.active) ?? space?.tabs?.[0];
+      const mine = ps.filter((p) => p.tab === tab?.id);
+      if (!mine.length) return;
+      const open = mine.find((p) => p.mod === "issues");
+      if (open) { run("pane.focus", { pane: open.pane }); return; }
+      // The layout's left-to-right order, narrowed to this tab's panes as they
+      // show now (the view stack's active child; with none, the whole layout).
+      const root = layout(), view = find(root, "view");
+      const shown = view?.active ? find(view, view.active) ?? root : root;
+      const inOrder = [];
+      const walk = (n) => {
+        const c = n?.content;
+        if (c?.terminal) { const p = ps.find((x) => x.terminal === c.terminal); if (p) inOrder.push(p); }
+        else if (c?.mod) { const p = ps.find((x) => x.mod === c.mod); if (p) inOrder.push(p); }
+        for (const ch of n?.children ?? []) walk(ch);
+      };
+      walk(shown);
+      const target = inOrder.filter((p) => mine.includes(p)).at(-1) ?? mine.find((p) => p.focused) ?? mine[0];
+      // The tab's pane tree isn't in layout() (it's a composition node), so the
+      // split's row can't be read: fix it instead. The split makes a row of the
+      // target and the new pane, so weights 2:1 put the Issues pane a third of
+      // the row. panes() shows the new pane only once the command has landed,
+      // and this click's cx dies with the call: retry on the timer's context.
+      const known = new Set(mine.map((p) => p.pane));
+      run("pane.split", { direction: "right", pane: target.pane, mod: "issues" });
+      const size = (tcx, n = 0) => {
+        const fresh = panes().find((p) => p.mod === "issues" && !known.has(p.pane));
+        if (fresh) {
+          run("layout.resize", { id: target.pane, weight: 2 });
+          run("layout.resize", { id: fresh.pane, weight: 1 });
+          return;
+        }
+        if (n < 10) tcx.timer.after(50, (t2) => size(t2, n + 1));
+      };
+      cx.timer.after(50, (tcx) => size(tcx));
+    } catch (e) { notify({ title: "Issues ERROR", body: String(e?.stack ?? e?.message ?? e), level: "error" }); }
+  }
+
   render() {
     const t = theme();
     const space = spaces().find(p => p.active);
@@ -134,7 +176,7 @@ export default class Tabs extends View {
       .when(Boolean(find(root, "view")), el => el.child(button("view-toggle", svg(`mods/workspace-chrome/${agentView() ? "layers" : "square"}.svg`).size(14), switchView)
         .role("button").accessibility_label(agentView() ? "Show tabs" : "Show one agent")))
       .child(button("tab-new", svg("mods/workspace-chrome/plus.svg").size(14), () => run("mod.open", { name: "bh-new-menu" })))
-      .child(button("issues-pane", svg("mods/bh-tabs/issues.svg").size(14), () => run("pane.split", { direction: "right", mod: "issues" }))
+      .child(button("issues-pane", svg("mods/bh-tabs/issues.svg").size(14), (_e, cx) => this.openIssues(cx))
         .role("button").accessibility_label("Open GitHub Issues"))
       .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/bh-tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
         .child(button("maximize", w.platform === "windows" ? svg(`mods/bh-tabs/${w.maximized ? "win-restore" : "win-max"}.svg`).size(16) : "□", () => run("window.maximize")))

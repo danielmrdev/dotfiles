@@ -18,6 +18,9 @@
       "centerBegin": [
         {
           "id": "omarchy.indicators"
+        },
+        {
+          "id": "danielmrdev.simplenote"
         }
       ],
       "centerEnd": [
@@ -155,6 +158,9 @@
     },
     {
       "id": "io.github.smoothpixels.cursor-accent"
+    },
+    {
+      "id": "io.voxtype.settings"
     }
   ],
   "version": 1

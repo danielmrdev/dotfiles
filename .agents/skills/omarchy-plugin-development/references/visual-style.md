@@ -36,6 +36,7 @@ Use for device/configuration panels. Give sliders, discrete choices, and selecte
 
 ## Shared visual language
 
+- **Panel hero:** use Daniel's System Info plugin (`danielmrdev.sysinfo/Panel.qml`) as the reference for the shared header: inherit the bar font and foreground, use `Style.font.title` for the bold title, `Style.font.caption` with one-pixel letter spacing for the bold subtitle, and `Style.font.displayLarge + Style.space(4)` for the leading icon. Size the header to its content and separate it from the body with `PanelSeparator`. Keep the subtitle at semantic foreground with `opacity: 0.6`.
 - **Color roles:** the captures show neutral surfaces, strong foreground text, semantic green for healthy/selected states, and restrained amber for warnings or muted states. Bind these roles to Omarchy's semantic theme tokens; Omarchy adapts them automatically when the active theme changes. Never sample and hardcode screenshot colors or add manual theme-switch mapping.
 - **Typography:** consistent monospaced UI typography, a strong title, compact tracked section headings, and smaller subordinate explanations. Align values and repeated columns precisely.
 - **Surfaces:** flat panels, fine separators, restrained outlines, and square or near-square geometry. Let layout and typography create hierarchy; keep shadows, gradients, and ornamental decoration out unless the brief specifically calls for them.

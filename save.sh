@@ -61,7 +61,6 @@ safe_cp_dir "$HOME/.config/hypr" "$DOTFILES/.config/hypr" "*.lua"
 echo "[pipewire]"
 mkdir -p "$DOTFILES/.config/pipewire/pipewire.conf.d"
 safe_cp "$HOME/.config/pipewire/pipewire.conf.d/raop-discover.conf" "$DOTFILES/.config/pipewire/pipewire.conf.d/raop-discover.conf"
-safe_cp "$HOME/.config/pipewire/pipewire.conf.d/oficina-stereo.conf" "$DOTFILES/.config/pipewire/pipewire.conf.d/oficina-stereo.conf"
 
 # Btop
 echo "[btop]"

@@ -2,7 +2,7 @@ import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { spaces, panes, focused, exec, hc, run, layout, theme, openOverlay, closeOverlay, notify, props, appHome, shared, setShared } from "herdr";
 import * as fs from "fs/promises";
-import { Viewer, FIELDS, copyMenu } from "./viewer.js";
+import { Viewer, FIELDS, copyMenu, labelChip, ago } from "./viewer.js";
 import { icons, icon } from "./icons.js";
 
 // Where the focused pane is, as the Changes panel finds it. A focused mod pane
@@ -20,9 +20,12 @@ const CLOSED = 100;               // and the most recently closed ones
 const SYNC = 30000;               // how often the changes since the last sync are fetched
 const RESYNC = 6 * 3600 * 1000;   // a full fetch now and then catches what search misses (deleted, transferred)
 const MENTIONS = 8;
-const VERSION = 2;                // a cache from another version starts with a full fetch
+const VERSION = 3;                // a cache from another version starts with a full fetch
 const folder = () => `${appHome()}/data/issues`;
 const file = (repo) => `${folder()}/repo-${repo.replace("/", "__")}.json`;
+
+// GitHub's own state colors, the same in every theme so they read as GitHub's.
+const GITHUB = { open: "#238636", done: "#8957e5", skipped: "#6e7681", link: "#4493f8", blocked: "#f85149" };
 
 // GitHub's own sort orders.
 const SORTS = {
@@ -56,11 +59,23 @@ function find(node, id) {
   return null;
 }
 
-// As one of the side panels beside Files and Changes, only the one shown works.
-function hidden() {
+// As one of the side panels beside Files and Changes, or as a split pane opened
+// from the tab bar's Issues button, only the one shown works. A split pane's
+// tree isn't in the layout (its tab is one composition node), so a copy knows
+// its own space and tab from when it opened, and only works while those are
+// the ones shown — with two copies open, the hidden one stops polling instead
+// of syncing the shown space's repo. Nothing open counts as hidden.
+function hidden(panel) {
   const root = layout(), body = find(root, "panel-body");
-  if (!body?.children?.some((c) => c.content?.mod === "issues")) return false;
-  return find(root, "panel")?.hidden || find(body, body.active)?.content?.mod !== "issues";
+  if (body?.children?.some((c) => c.content?.mod === "issues"))
+    return find(root, "panel")?.hidden || find(body, body.active)?.content?.mod !== "issues";
+  const mine = panes().filter((p) => p.mod === "issues");
+  if (mine.length === 1) {
+    panel.myTab = mine[0].tab;
+    panel.mySpace = spaces().find((s) => (s.tabs ?? []).some((t) => t.id === mine[0].tab))?.id ?? panel.mySpace;
+  }
+  const space = spaces().find((s) => s.active), tab = space?.tabs?.find((t) => t.active) ?? space?.tabs?.[0];
+  return space?.id !== panel.mySpace || tab?.id !== panel.myTab;
 }
 
 function remembered(key) {
@@ -82,6 +97,91 @@ function matchingLine(output, valid) {
     if (valid(line)) return line;
   }
   return null;
+}
+
+// The repo's GitHub Project (v2) status per issue — "Blocked" and friends live
+// there, not on the issues. One GraphQL call per sync once the project is
+// known; silently skipped when it can't be read (the token needs the
+// read:project scope) or the repo has no project. Items beyond 100 are missed.
+const PROJECT_DISCOVER = `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { projectsV2(first: 1) { nodes { number } } } }`;
+const PROJECT_ITEMS = `query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    projectV2(number: $number) {
+      items(first: 100) {
+        nodes {
+          content { ... on Issue { number } }
+          fieldValues(first: 20) { nodes {
+            ... on ProjectV2ItemFieldSingleSelectValue {
+              name
+              field { ... on ProjectV2FieldCommon { name } }
+            }
+          } }
+        }
+      }
+    }
+  }
+}`;
+
+async function projectStatuses(repo, store, on) {
+  const [owner, name] = repo.split("/");
+  if (!store.project) {
+    const d = await exec("gh", ["api", "graphql", "-F", `owner=${owner}`, "-F", `name=${name}`, "-f", `query=${PROJECT_DISCOVER}`], { on });
+    if (d.code !== 0) throw new Error(d.stderr);
+    store.project = JSON.parse(d.stdout)?.data?.repository?.projectsV2?.nodes?.[0]?.number ?? null;
+    if (!store.project) return false;
+  }
+  const r = await exec("gh", ["api", "graphql", "-F", `owner=${owner}`, "-F", `name=${name}`, "-F", `number=${store.project}`, "-f", `query=${PROJECT_ITEMS}`], { on });
+  if (r.code !== 0) throw new Error(r.stderr);
+  const items = JSON.parse(r.stdout)?.data?.repository?.projectV2?.items?.nodes ?? [];
+  const statuses = {};
+  for (const item of items) {
+    const number = item.content?.number, fields = item.fieldValues?.nodes ?? [];
+    const status = fields.find((f) => f?.field?.name?.toLowerCase() === "status")?.name;
+    if (number && status) statuses[number] = status;
+  }
+  if (Object.keys(statuses).length) { store.statuses = statuses; return true; }
+  return false;
+}
+
+// Open issues blocked by another open issue (GitHub's blocked-by/blocking
+// relationships): one batched GraphQL per sync, then "Blocked" follows the
+// relationships — a blocker closing clears it on the next sync. Owns the
+// Blocked entries of the statuses map, so stale ones fall away with it.
+const DEPENDENCIES = `query($owner: String!, $name: String!, $cursor: String) {
+  repository(owner: $owner, name: $name) {
+    issues(first: 100, after: $cursor, states: [OPEN]) {
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        number
+        blockedBy(first: 10) { nodes { state } }
+      }
+    }
+  }
+}`;
+
+async function dependencies(repo, store, on) {
+  const [owner, name] = repo.split("/"), blocked = {};
+  let cursor = null;
+  for (let page = 0; page < 10; page++) {
+    const args = ["api", "graphql", "-F", `owner=${owner}`, "-F", `name=${name}`, "-f", `query=${DEPENDENCIES}`];
+    if (cursor) args.push("-F", `cursor=${cursor}`);
+    const r = await exec("gh", args, { on });
+    if (r.code !== 0) throw new Error(r.stderr);
+    const list = JSON.parse(r.stdout)?.data?.repository?.issues ?? {};
+    for (const node of list.nodes ?? []) {
+      if ((node.blockedBy?.nodes ?? []).some((x) => x?.state === "OPEN")) blocked[node.number] = true;
+    }
+    if (!list.pageInfo?.hasNextPage) break;
+    cursor = list.pageInfo.endCursor;
+  }
+  const statuses = { ...(store.statuses ?? {}) };
+  for (const n of Object.keys(store.blocked ?? {})) if (statuses[n] === "Blocked") delete statuses[n];
+  for (const n of Object.keys(blocked)) statuses[n] = "Blocked";
+  const changed = Object.keys(blocked).length !== Object.keys(store.blocked ?? {}).length
+    || Object.keys(blocked).some((n) => !store.blocked?.[n]) || Object.keys(statuses).length !== Object.keys(store.statuses ?? {}).length;
+  store.blocked = blocked;
+  store.statuses = statuses;
+  return changed;
 }
 
 function upsert(store, issues) {
@@ -112,6 +212,13 @@ export default class Issues extends View {
       return;
     }
     this.overlay = overlay ?? null;
+    // Which space and tab this pane was opened in: only the copy the window
+    // shows works (see hidden()); the others idle. A pane restored at start
+    // inits on whatever space was shown then, so hidden() adopts a single
+    // copy's real place when it can.
+    const shown = spaces().find((s) => s.active);
+    this.mySpace = shown?.id ?? null;
+    this.myTab = shown?.tabs?.find((t) => t.active)?.id ?? shown?.tabs?.[0]?.id ?? null;
     // Per repo: its open and recently closed issues in full, what other numbers are, and when they were synced.
     this.stores = {}; this.repos = remembered("repos"); this.logins = remembered("logins");
     this.spaceRepos = remembered("spaces"); this.repo = null;
@@ -122,8 +229,7 @@ export default class Issues extends View {
     this.input.on("blur", (_e, cx) => { this.typing = false; cx.notify(); });
     cx.spawn(async (cx) => { await icons(); this.icons = true; cx.notify(); });
     this.refresh(cx);
-    cx.timer.every(SYNC, (cx) => { if (!hidden()) this.refresh(cx); });
-    cx.timer.every(3000, (cx) => { if (!hidden()) this.scan(cx); });
+    cx.timer.every(SYNC, (cx) => { if (!hidden(this)) this.refresh(cx); });
   }
 
   toolbar(t) {
@@ -199,7 +305,17 @@ export default class Issues extends View {
     }
     upsert(store, got);
     store.synced = started;
-    await save(repo, store);
+    // Nothing came back: nothing changed. Skip the write (the store's own
+    // synced keeps the window right in memory; the next reload widens it once).
+    if (full || got.length > 0) await save(repo, store);
+    // The Project's Status field ("Blocked"…) rides along once per sync; a
+    // token without the read:project scope just skips it, without an error.
+    if (full || store.project) {
+      if (await projectStatuses(repo, store, on).catch(() => false)) await save(repo, store).catch(() => null);
+    }
+    // Blocked-by relationships decide the Blocked pill; they're cheap enough
+    // to follow every sync, so a blocker closing clears it within half a minute.
+    if (await dependencies(repo, store, on).catch(() => false)) await save(repo, store).catch(() => null);
     return full || got.length > 0;
   }
 
@@ -227,7 +343,7 @@ export default class Issues extends View {
     return null;
   }
 
-  refresh(cx) {
+  refresh(cx, force) {
     const { cwd, on } = this.where(), context = this.context(), space = focused()?.space;
     if (context !== this.ctx) {
       // A folder seen before shows its repo's cached issues at once.
@@ -235,6 +351,10 @@ export default class Issues extends View {
       this.pick(cwd ? this.repos[JSON.stringify([cwd, on])] : null, space, on);
     }
     if (this.syncing) { this.again = true; return; }
+    // A failed sync waits longer each time, so gh being down or unreachable
+    // costs one attempt per backoff, not one per timer tick. Opening the panel
+    // or the Refresh button tries now.
+    if (!force && Date.now() < (this.nextTry ?? 0)) return;
     this.syncing = true;
     cx.spawn(async (cx) => {
       try {
@@ -247,11 +367,24 @@ export default class Issues extends View {
         cx.notify();
         this.me = await this.login(this.repoOn);
         if (await this.pull(repo, store, this.repoOn)) cx.notify();
-        if (this.context() === context) this.error = null;
-      } catch (e) { if (this.context() === context) this.error = String(e?.message ?? e); }
+        if (this.context() === context) {
+          this.error = null; this.retries = 0; this.nextTry = 0;
+          if (this.repo === repo && store.known) await this.lookup(repo, store, this.repoOn, cx);
+          // The scan reads the terminal: no 3-second timer for it, because
+          // reading while the person types stalls their keys. It runs once per
+          // sync instead, and again when the panel or the context changes.
+          if (this.context() === context) this.scan(cx);
+        }
+      } catch (e) {
+        if (this.context() === context) {
+          this.error = String(e?.message ?? e);
+          this.retries = Math.min((this.retries ?? 0) + 1, 5);
+          this.nextTry = Date.now() + SYNC * 2 ** this.retries;
+        }
+      }
       finally {
         this.syncing = false; cx.notify();
-        if (this.again) { this.again = false; this.refresh(cx); }
+        if (this.again) { this.again = false; this.refresh(cx, force); }
       }
     });
   }
@@ -269,10 +402,33 @@ export default class Issues extends View {
     });
   }
 
+  // Issue numbers the scan saw in the terminal and the cache doesn't know yet,
+  // per repo. Drained a couple per sync: each gh call costs about a second,
+  // and a burst of them while the person types stalls the whole app (the
+  // upstream mod's issue #7). The list shows what the cache knows meanwhile.
+  async lookup(repo, store, on, cx) {
+    const queue = this.pending?.[repo];
+    if (!queue?.length) return;
+    for (const n of queue.splice(0, 2)) {
+      const v = await exec("gh", ["issue", "view", String(n), "-R", repo, "--json", "number,title,state"], { on }).catch(() => null);
+      store.known[n] = v?.code === 0 ? JSON.parse(v.stdout) : null;
+    }
+    await save(repo, store).catch(() => null);
+    cx.notify();
+  }
+
   // The focused terminal's screen and recent history, for the issues it mentions.
-  // A focused mod pane has no terminal: the last one stays.
+  // A focused mod pane has no terminal: the last one stays. Runs on change —
+  // the panel shown, the context moved, a sync finished — never on a timer:
+  // reading while the person types stalls their keys (upstream #7).
   scan(cx) {
     const terminal = (this.terminal = focused()?.terminal ?? this.terminal), repo = this.repo, store = this.stores[repo];
+    // A remote terminal (machine/t1) isn't read: reading it every few seconds,
+    // and the gh lookups that follow, made typing in it lag.
+    if (terminal?.includes("/")) {
+      if (this.mentioned.length) { this.mentioned = []; cx.notify(); }
+      return;
+    }
     if (this.scanning || !terminal || !store) return;
     this.scanning = true;
     cx.spawn(async (cx) => {
@@ -280,10 +436,13 @@ export default class Issues extends View {
         const r = await hc(["read", terminal, "--lines", "300"]);
         if (r.code !== 0 || repo !== this.repo) return;
         const numbers = mentions(r.stdout, repo).filter((n) => store.known[n] !== null);
-        for (const n of numbers.slice(0, MENTIONS)) {
-          if (n in store.known) continue;
-          const v = await exec("gh", ["issue", "view", String(n), "-R", repo, "--json", "number,title,state"], { on: this.repoOn ?? null });
-          store.known[n] = v.code === 0 ? JSON.parse(v.stdout) : null;
+        // Unknown numbers wait for the next sync's lookup: no gh calls here,
+        // so typing in the terminal stays smooth while it's read every few seconds.
+        const unknown = numbers.filter((n) => !(n in store.known)).slice(0, MENTIONS);
+        if (unknown.length) {
+          const queue = (this.pending ??= {})[repo] ??= [];
+          for (const n of unknown) if (!queue.includes(n)) queue.push(n);
+          if (queue.length > 24) queue.splice(0, queue.length - 24);
         }
         if (repo !== this.repo) return;
         const mentioned = numbers.map((n) => store.known[n]).filter(Boolean).slice(0, MENTIONS);
@@ -308,13 +467,38 @@ export default class Issues extends View {
       && (!q || `#${i.number} ${i.title}`.toLowerCase().includes(q))).sort(SORTS[sort()].by);
   }
 
+  // One issue: the number and its title, its labels beside them, then the
+  // state, the author, when it was opened, and its milestone below.
   row(i, t, where = "issue") {
     const closed = i.state && i.state !== "OPEN";
-    return h_flex().id(`${where}-${i.number}`).flex_none().px(10).py(6).gap(8).items_start().rounded(7).cursor_pointer()
+    // The Project's Status ("Blocked", …), or a `blocked` label where the
+    // project can't be read (the token lacks the read:project scope).
+    const status = this.stores[this.repo]?.statuses?.[i.number]
+      ?? ((i.labels ?? []).some((l) => l.name.toLowerCase() === "blocked") ? "Blocked" : null);
+    const state = () => div().size(12).flex_none().when(this.icons, (e) => e.child(closed
+      ? svg(icon(i.stateReason === "NOT_PLANNED" ? "skipped" : "done")).size(12)
+        .text_color(i.stateReason === "NOT_PLANNED" ? GITHUB.skipped : GITHUB.done)
+      : svg(icon("issue")).size(12).text_color(GITHUB.open)));
+    return v_flex().id(`${where}-${i.number}`).flex_none().px(10).py(6).gap(3).rounded(7).cursor_pointer()
       .hover((s) => s.bg(t.hover)).on_click(() => this.open(i.number))
       .on_mouse_down("right", () => copyMenu({ repo: this.repo, number: i.number, title: i.title, url: i.url }, "pointer"))
-      .child(div().flex_none().w(40).text_color(closed ? t.ansi5 : t.dim).child(`#${i.number}`))
-      .child(div().flex_1().min_w(0).text_color(closed && where !== "issue" ? t.muted : t.foreground).child(i.title));
+      .child(h_flex().gap(8).items_start()
+        .child(div().flex_none().w(40).text_color(closed ? t.ansi5 : t.dim).child(`#${i.number}`))
+        .child(div().flex_1().min_w(0).text_color(closed && where !== "issue" ? t.muted : t.foreground).child(i.title))
+        .when((i.labels ?? []).length > 0, (e) => e.children(
+          i.labels.filter((l) => l.name.toLowerCase() !== "blocked").slice(0, 3).map((l) => labelChip(l, t)))))
+      .child(h_flex().pl(48).gap(6).items_center().text_size(11)
+        .child(state())
+        .when(Boolean(status), (e) => e.child(h_flex().h(16).px(5).gap(3).flex_none().items_center().rounded(8).border_1()
+          .border_color(status === "Blocked" ? GITHUB.blocked + "66" : t.border)
+          .text_color(status === "Blocked" ? GITHUB.blocked : t.muted)
+          .when(status === "Blocked", (el) => el.child(svg(icon("skipped")).size(9)))
+          .child(status)))
+        .when(Boolean(i.author?.login), (e) => e.child(div().truncate().max_w(110).underline().text_color(t.muted).child(i.author.login)))
+        .child(div().flex_none().text_color(t.dim).child(`opened ${ago(i.createdAt)}`))
+        .when(Boolean(i.milestone?.title), (e) => e.child(h_flex().gap(3).items_center().min_w(0).text_color(t.dim)
+          .child(svg(icon("milestone")).size(10))
+          .child(div().truncate().child(i.milestone.title)))));
   }
 
   heading(label, t) {
@@ -352,10 +536,10 @@ export default class Issues extends View {
     if (this.menu) return this.sortMenu(t);
     if (this.copying) return this.copyMenu(t);
     if (this.button) return this.toolbar(t);
-    const away = hidden();
-    if (this.away && !away) { this.refresh(cx); this.scan(cx); }
+    const away = hidden(this);
+    if (this.away && !away) { this.refresh(cx, true); this.scan(cx); }
     this.away = away;
-    if (!away && this.context() !== this.ctx) this.refresh(cx);
+    if (!away && this.context() !== this.ctx) { this.refresh(cx, true); this.scan(cx); }
     const changed = shared("issues.changed");
     if (changed?.at && changed.at !== this.changedAt) { this.changedAt = changed.at; this.changed(changed, cx); }
 
@@ -377,7 +561,7 @@ export default class Issues extends View {
         .child(div().font_semibold().child("Issues"))
         .child(div().flex_1().min_w(0).text_size(11).text_color(t.dim).text_right().truncate().child(this.repo ?? ""))
         .child(h_flex().id("issues-refresh").h(26).px(8).gap(5).flex_none().items_center().rounded(7).border_1().border_color(t.border).text_size(12).text_color(t.muted)
-          .cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click((_e, cx) => { this.refresh(cx); cx.notify(); })
+          .cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click((_e, cx) => { this.refresh(cx, true); cx.notify(); })
           .child(this.syncing
             ? svg("mods/workspace-chrome/spinner.svg").size(12).text_color(t.working).spin(900)
             : div().size(12).when(this.icons, (e) => e.child(svg(icon("refresh")).size(12))))

@@ -34,6 +34,7 @@ The version displayed in the header and About section must come from the same QM
 - Add About as a state/view inside the existing panel. Keep the established panel lifecycle, open/close behavior, and keyboard handling. Do not start another Quickshell process or declare another plugin kind.
 - Keep the shared header outside the Metrics/About body, visible in both states. Route the existing header button to `showAbout()` or `showMetrics()` based on `viewMode`; reset scrolling and restore focus when switching views.
 - Put About content in the existing scroll area. Long content must scroll inside the panel.
+- Keep the language selector and links in the same scrollable content flow; avoid nesting a second constrained `ScrollView` around About. Follow System Info's explicit System/English/Español buttons and test that all options are visible, clickable, persisted, and reflected in every plugin view.
 - Render the `HELP & LINKS` row with the installed `PanelSectionHeader` (or nearest existing equivalent); allocate the remaining row width to the version label and right-align it.
 - Open only fixed, trusted project URLs through the shell-supported external-link API. Localize all visible labels through the plugin translator; see [i18n guidance](i18n.md).
 - Use existing panel buttons, spacing, semantic theme colors, and typography. Verify component APIs against the installed shell.

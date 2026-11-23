@@ -4,12 +4,20 @@ import { exec, theme, openOverlay, closeOverlay, setShared, window } from "herdr
 import { icons, icon, avatarPath, loadAvatar } from "./icons.js";
 import { blocks, picture, failed, loadPicture } from "./pictures.js";
 
-export const FIELDS = "number,title,body,author,state,stateReason,labels,assignees,createdAt,updatedAt,comments,url";
+export const FIELDS = "number,title,body,author,state,stateReason,labels,assignees,createdAt,updatedAt,comments,milestone,url";
 const DETAIL = `${FIELDS},milestone,closedByPullRequestsReferences,reactionGroups`;
+const RELATIONS = `query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    issue(number: $number) {
+      blockedBy(first: 10) { nodes { number title state repository { nameWithOwner } } }
+      parent { number title repository { nameWithOwner } }
+    }
+  }
+}`;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const ISSUE_URL = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/(?:issues|pull)\/(\d+)(?:[/?#].*)?$/;
 // GitHub's own state colors, the same in every theme so they read as GitHub's.
-const GITHUB = { open: "#238636", done: "#8957e5", skipped: "#6e7681", link: "#4493f8" };
+const GITHUB = { open: "#238636", done: "#8957e5", skipped: "#6e7681", link: "#4493f8", blocked: "#f85149" };
 const EMOJI = {
   "+1": "👍", "-1": "👎", laugh: "😄", hooray: "🎉", confused: "😕", heart: "❤️", rocket: "🚀", eyes: "👀",
   THUMBS_UP: "👍", THUMBS_DOWN: "👎", LAUGH: "😄", HOORAY: "🎉", CONFUSED: "😕", HEART: "❤️", ROCKET: "🚀", EYES: "👀",
@@ -116,7 +124,7 @@ export function labelChip(l, t) {
 export class Viewer {
   constructor({ repo, number, on, data, me }, overlay, cx) {
     this.repo = repo; this.number = number; this.on = on; this.me = me; this.overlay = overlay;
-    this.history = []; this.cache = {}; this.timelines = {}; this.labels = {}; this.tab = "write";
+    this.history = []; this.cache = {}; this.timelines = {}; this.relations = {}; this.labels = {}; this.tab = "write";
     if (data) this.cache[`${repo}#${number}`] = data;
     this.reply = TextareaState.new({ placeholder: "Use Markdown to format your comment" });
     this.reply.set_auto_grow(4, 14);
@@ -138,12 +146,15 @@ export class Viewer {
     };
     cx.spawn(async (cx) => {
       try {
-        const [issue, pages] = await Promise.all([
+        const [owner, name] = repo.split("/");
+        const [issue, pages, rel] = await Promise.all([
           gh(["issue", "view", String(number), "-R", repo, "--json", DETAIL]),
           gh(["api", "--paginate", "--slurp", `repos/${repo}/issues/${number}/timeline?per_page=100`]).catch(() => null),
+          exec("gh", ["api", "graphql", "-F", `owner=${owner}`, "-F", `name=${name}`, "-F", `number=${number}`, "-f", `query=${RELATIONS}`], { on: this.on }).catch(() => null),
         ]);
         this.cache[id] = issue;
         if (pages) this.timelines[id] = timeline(pages.flat());
+        if (rel?.code === 0) this.relations[id] = JSON.parse(rel.stdout)?.data?.repository?.issue ?? null;
         if (current()) this.issue = issue;
       } catch (e) { if (current()) this.error = String(e?.message ?? e); }
       finally { if (current()) { this.loading = false; cx.notify(); } }
@@ -386,6 +397,16 @@ export class Viewer {
       .child(body);
   }
 
+  // "Blocked by" and "Parent" as the issue page's header shows them, each
+  // opening its issue on click.
+  relation(key, glyphName, tint, label, repo, number, t) {
+    return h_flex().id(key).h(32).px(12).gap(6).flex_none().items_center().rounded(16).max_w(340)
+      .border_1().border_color(t.border).text_size(13).text_color(t.muted).cursor_pointer()
+      .hover((s) => s.bg(t.hover)).on_click((_e, cx) => this.go(repo, number, cx))
+      .child(this.glyph(glyphName, 14, tint))
+      .child(div().truncate().child(label));
+  }
+
   sidebar(i, t, cx) {
     const pr = i.url.includes("/pull/"), mine = i.assignees.some((a) => a.login === this.me), all = this.labels[this.repo];
     const none = (text) => div().text_size(12).text_color(t.muted).child(text);
@@ -442,6 +463,7 @@ export class Viewer {
       .child(this.loading ? div().text_color(t.muted).child(`Loading #${this.number}…`) : div().text_color(t.ansi1).child(this.error ?? ""));
 
     const pr = i.url.includes("/pull/");
+    const rel = this.relations[this.id()] ?? null;
     const [state, color, glyph] = i.state === "OPEN" ? ["Open", GITHUB.open, "issue"] : i.state === "MERGED" ? ["Merged", GITHUB.done, "pull"]
       : i.stateReason === "NOT_PLANNED" ? ["Closed", GITHUB.skipped, "skipped"] : ["Closed", GITHUB.done, "done"];
     return v_flex().id("issue").size_full().min_h(0).bg(t.background).text_color(t.foreground).text_size(14)
@@ -454,6 +476,10 @@ export class Viewer {
         .child(h_flex().gap(8).items_center().flex_wrap()
           .child(h_flex().h(32).px(12).gap(6).items_center().rounded(16).bg(color).text_color("#ffffff").text_size(14).font_semibold()
             .child(this.glyph(glyph, 16, "#ffffff")).child(state))
+          .children((rel?.blockedBy?.nodes ?? []).filter((b) => b?.state === "OPEN").slice(0, 3).map((b) =>
+            this.relation(`issue-blocked-${b.number}`, "skipped", GITHUB.blocked, `Blocked by: ${b.title}`, b.repository?.nameWithOwner ?? this.repo, b.number, t)))
+          .when(Boolean(rel?.parent), (e) => e.child(this.relation("issue-parent", "issue", GITHUB.open,
+            `Parent: ${rel.parent.title}`, rel.parent.repository?.nameWithOwner ?? this.repo, rel.parent.number, t)))
           .children((i.closedByPullRequestsReferences ?? []).map((p) => h_flex().id(`issue-pill-${p.number}`).h(32).px(12).gap(6).items_center().rounded(16)
             .border_1().border_color(t.border).text_size(13).text_color(t.muted).cursor_pointer().hover((s) => s.bg(t.hover))
             .on_click((_e, cx) => this.link(p.url, cx)).child(this.glyph("pull", 14, GITHUB.done)).child(`#${p.number}`)))
