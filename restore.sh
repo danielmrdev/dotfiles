@@ -132,6 +132,9 @@ link ".config/chromium-flags.conf" "$HOME/.config/chromium-flags.conf" 2>/dev/nu
 # Omarchy hooks
 link_all ".config/omarchy/hooks" "$HOME/.config/omarchy/hooks"
 
+# T3 Code: restore the custom Nebula Static theme.
+link ".local/share/t3-code/nebula-static.json" "$HOME/.t3/userdata/themes/nebula-static.json"
+
 # Herdr app: user config and custom mods; runtime state, bundled assets and current theme stay local/generated.
 link ".config/herdr-app/keys.json" "$HOME/.config/herdr-app/keys.json"
 if [ -f "$DOTFILES/.config/herdr-app/settings.json" ]; then

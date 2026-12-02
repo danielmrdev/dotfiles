@@ -23,6 +23,7 @@ o.window("ohmail", { workspace = "4" })
 o.window("chrome-www.office.com__launch_onedrive-Default", { workspace = "4" })
 o.window("org.remmina.Remmina", { workspace = "8" })
 o.window("pith", { workspace = "3" })
+o.window("^com[.]t3tools[.]T3Code$", { workspace = "3" })
 o.window("Z-Library", { workspace = "5" })
 
 -- Toggle between current and last focused workspace

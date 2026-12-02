@@ -134,6 +134,12 @@ for entry in "$HOME/.config/omarchy/hooks/"*; do
   safe_cp "$entry" "$DOTFILES/.config/omarchy/hooks/"
 done
 
+# T3 Code: save the custom Nebula Static theme.
+if [ -f "$HOME/.t3/userdata/themes/nebula-static.json" ]; then
+  mkdir -p "$DOTFILES/.local/share/t3-code"
+  safe_cp "$HOME/.t3/userdata/themes/nebula-static.json" "$DOTFILES/.local/share/t3-code/nebula-static.json"
+fi
+
 # Herdr app: user config and custom mods; exclude app state, bundled assets and generated theme.
 echo "[herdr-app]"
 mkdir -p "$DOTFILES/.config/herdr-app"
