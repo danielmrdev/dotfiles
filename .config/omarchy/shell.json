@@ -1,6 +1,6 @@
 {
   "bar": {
-    "background": "opaque",
+    "background": "none",
     "layout": {
       "center": [
         {
@@ -53,15 +53,15 @@
           "id": "omarchy.menu"
         },
         {
-          "id": "tornikegomareli.spaces",
-          "showApps": "all",
-          "iconStyle": "color",
           "activeStyle": "solid",
-          "labelStyle": "number",
           "density": "normal",
-          "persistentWorkspaces": 4,
           "hideEmpty": true,
-          "holdSuperNumbers": true
+          "holdSuperNumbers": true,
+          "iconStyle": "color",
+          "id": "tornikegomareli.spaces",
+          "labelStyle": "number",
+          "persistentWorkspaces": 4,
+          "showApps": "all"
         },
         {
           "id": "io.github.moizibnyousaf.omawhatsapp"
