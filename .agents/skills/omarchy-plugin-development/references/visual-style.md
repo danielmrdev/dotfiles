@@ -45,4 +45,11 @@ Use for device/configuration panels. Give sliders, discrete choices, and selecte
 - **Icons and motion:** reuse Omarchy's installed icon providers/fonts; avoid emoji and arbitrary Unicode symbols. Keep motion tied to user action or meaningful state change; skip decorative animation.
 - **States:** pair color with text or an icon. Make unavailable, warning, active, and selected states concise and visible without changing the whole visual language.
 
+## Corner radius
+
+- Read the active radius from `Style.cornerRadius` (`import qs.Commons`). It mirrors Hyprland's `decoration:rounding` and updates on its own when the theme is applied. Check it with `hyprctl getoption decoration:rounding`.
+- Use `Style.cornerRadius` for every rounded surface: panels, buttons, dropdowns, inputs, and popups. Never hardcode a radius.
+- Toggles follow the same value: `Toggle` and `ToggleSwitch` draw a pill (`height / 2`) when it is above 0, and a square otherwise.
+- `PanelSlider` always uses a pill, even with square corners. A plugin progress bar is not in `qs.Ui`, so choose its shape from `Style.cornerRadius`.
+
 Carry over hierarchy, rhythm, and restraint—not literal content, dimensions, theme colors, or exact layouts. Build from Omarchy's installed components and tokens, then compare a runtime screenshot against the closest reference. For a substantially different surface, ask which reference should lead instead of forcing one template onto every plugin.
