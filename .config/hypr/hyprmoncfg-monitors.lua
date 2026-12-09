@@ -11,16 +11,6 @@ if type(o) == "table" and type(o.rebind) == "function" then
 end
 
 hl.monitor({
-  output = "desc:AU Optronics 0xE48D",
-  mode = "1920x1080@60.03",
-  position = "-1536x697",
-  scale = 1.25,
-  vrr = 0,
-  sdr_min_luminance = 0.2,
-  sdr_max_luminance = 80,
-})
-
-hl.monitor({
   output = "desc:BNQ BenQ PD2700U ETJBM02338SL0",
   mode = "3840x2160@60.00",
   position = "0x0",
@@ -38,6 +28,11 @@ hl.monitor({
   vrr = 0,
   sdr_min_luminance = 0.2,
   sdr_max_luminance = 80,
+})
+
+hl.monitor({
+  output = "desc:AU Optronics 0xE48D",
+  disabled = true,
 })
 
 -- hyprmoncfg owns the global workspace plan. Omarchy's monitor-local
@@ -118,8 +113,8 @@ hl.workspace_rule({ workspace = "8", monitor = "desc:BNQ BenQ PD2700U ETN7L06566
 
 -- Omarchy leaves GDK_SCALE to this file.
 if type(o) == "table" then
-  hl.env("GDK_SCALE", "1")
-  hl.exec_cmd("dbus-update-activation-environment --systemd GDK_SCALE=1")
+  hl.env("GDK_SCALE", "2")
+  hl.exec_cmd("dbus-update-activation-environment --systemd GDK_SCALE=2")
 end
 
 -- Omarchy's Mirror Display toggle takes effect over the profile while it is on.
@@ -134,5 +129,3 @@ do
     file:close()
   end
 end
-
-hl.config({ input = { touchdevice = { transform = 0 }, tablet = { transform = 0 } } })

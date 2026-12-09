@@ -195,7 +195,16 @@ link_with_parent() {
   ln -s "$target" "$linkpath"
   echo "  LINK $target → $linkpath"
 }
-link_with_parent "$DOTFILES/.agents/skills" "$HOME/.agents/skills"
+# Omarchy adds its own skill links here and requires a real directory.
+if [ ! -L "$HOME/.agents/skills" ]; then
+  mkdir -p "$HOME/.agents/skills"
+  for skill in "$DOTFILES"/.agents/skills/*; do
+    [ -d "$skill" ] || continue
+    link_with_parent "$skill" "$HOME/.agents/skills/${skill##*/}"
+  done
+else
+  echo "  SKIP (replace legacy directory symlink before restoring): $HOME/.agents/skills" >&2
+fi
 
 # Pi agent skills
 link_with_parent "$DOTFILES/.agents/skills/sudo-askpass" "$HOME/.pi/agent/skills/sudo-askpass"

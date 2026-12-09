@@ -28,13 +28,14 @@
   // fields are kept unless overridden.
   // "about": {"icon":"","label":"About","action":"omarchy-launch-or-focus-tui \"zsh -c 'fastfetch; read -k 1'\""},
 
-  // Route Omarchy's built-in config editor actions through TTT.
-  "style.hyprland": {"action":"omarchy-launch-tui \"$HOME/.local/bin/ttt\" -- \"$HOME/.config/hypr/looknfeel.lua\""},
-  "setup.monitors": {"action":"omarchy-launch-tui \"$HOME/.local/bin/ttt\" -- \"$HOME/.config/hypr/monitors.lua\""},
-  "setup.keybindings": {"action":"omarchy-launch-tui \"$HOME/.local/bin/ttt\" -- \"$HOME/.config/hypr/bindings.lua\""},
-  "setup.input": {"action":"omarchy-launch-tui \"$HOME/.local/bin/ttt\" -- \"$HOME/.config/hypr/input.lua\""},
-  "setup.config.hyprland": {"action":"omarchy-launch-tui \"$HOME/.local/bin/ttt\" -- \"$HOME/.config/hypr/hyprland.lua\""},
-  "setup.config.hyprsunset": {"action":"omarchy-launch-tui \"$HOME/.local/bin/ttt\" -- \"$HOME/.config/hypr/hyprsunset.conf\" && omarchy-restart-hyprsunset"},
-  "setup.config.xcompose": {"action":"omarchy-launch-tui \"$HOME/.local/bin/ttt\" -- \"$HOME/.XCompose\" && omarchy-restart-xcompose"},
-  "style.lockscreen": {"icon":"󰌾","label":"Lock Screen","aliases":["lockscreen","lock-screen"],"description":"Preview and choose a lock screen design","action":"omarchy-shell lock explore"}
+  // Open config files in TTT. Include labels and icons because the menu
+  // normalizes omitted fields before merging overrides.
+  "appearance.hyprland": {"icon":"","label":"Hyprland","action":"omarchy-launch-tui \"$HOME/.local/bin/ttt\" -- \"$HOME/.config/hypr/looknfeel.lua\""},
+  "setup.monitors": {"icon":"󰍹","label":"Monitors","action":"omarchy-launch-tui \"$HOME/.local/bin/ttt\" -- \"$HOME/.config/hypr/monitors.lua\""},
+  "setup.keyboard.keybindings": {"icon":"","label":"Keybindings","when":"[[ -f ~/.config/hypr/bindings.lua ]]","action":"omarchy-launch-tui \"$HOME/.local/bin/ttt\" -- \"$HOME/.config/hypr/bindings.lua\""},
+  "setup.input": {"icon":"","label":"Input","when":"[[ -f ~/.config/hypr/input.lua ]]","action":"omarchy-launch-tui \"$HOME/.local/bin/ttt\" -- \"$HOME/.config/hypr/input.lua\""},
+  "setup.config.hyprland": {"icon":"","label":"Hyprland","action":"omarchy-launch-tui \"$HOME/.local/bin/ttt\" -- \"$HOME/.config/hypr/hyprland.lua\""},
+  "setup.config.hyprsunset": {"icon":"","label":"Hyprsunset","action":"omarchy-launch-tui \"$HOME/.local/bin/ttt\" -- \"$HOME/.config/hypr/hyprsunset.conf\" && omarchy-restart-hyprsunset"},
+  "setup.config.xcompose": {"icon":"󰞅","label":"XCompose","action":"omarchy-launch-tui \"$HOME/.local/bin/ttt\" -- \"$HOME/.XCompose\" && omarchy-restart-xcompose"},
+  "appearance.lockscreen": {"icon":"󰌾","label":"Lock Screen","aliases":["lockscreen","lock-screen"],"description":"Preview and choose a lock screen design","action":"omarchy-shell lock explore"}
 }

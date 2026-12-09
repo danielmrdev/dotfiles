@@ -1,2 +1,2 @@
 #!/bin/bash
-exec "$HOME/.local/share/omarchy-zen-sync/sync.sh"
+exec python3 "$HOME/.local/share/omarchy-zen-sync/sync.py"

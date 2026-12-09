@@ -79,3 +79,9 @@ o.window("^(askpass)$", { float = true, center = true, workspace = "current" })
 -- Find its class with: hyprctl clients
 -- o.transparent_window("my-app")
 -- o.transparent_window("my-app", "0.9 0.85") -- Custom active/inactive opacity.
+
+hl.config({
+  animations = {
+    enabled = true,
+  },
+})

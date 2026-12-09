@@ -63,8 +63,37 @@ menupopup,
 #navigator-toolbox,
 #titlebar,
 #zen-appcontent-navbar-container,
-#urlbar-input,
-.tabbrowser-tab .tab-label {
+#urlbar-input {
+  color: {{ foreground }} !important;
+}
+
+/* Pair each tab surface with its text color. Zen's close button draws its
+ * lines with currentColor, so it must follow the same foreground as the label. */
+.tabbrowser-tab {
+  --tab-background-color-hover: color-mix(in srgb, {{ foreground }} 18%, {{ background }}) !important;
+  --tab-background-color-selected: {{ foreground }} !important;
+  --tab-text-color-selected: {{ background }} !important;
+  --omarchy-zen-tab-foreground: {{ foreground }};
+}
+
+.tabbrowser-tab .tab-content:is([selected], [multiselected]) {
+  --omarchy-zen-tab-foreground: var(--tab-text-color-selected);
+}
+
+.tabbrowser-tab :is(.tab-label, .tab-close-button, .tab-reset-button) {
+  color: var(--omarchy-zen-tab-foreground) !important;
+}
+
+zen-folder > .tab-group-label-container .tab-group-label,
+#tabs-newtab-button,
+#vertical-tabs-newtab-button {
+  color: {{ foreground }} !important;
+}
+
+/* The Custom Status Bar mod styles this same label. Keep its shape and
+ * spacing while giving the link preview an opaque, readable color pair. */
+#statuspanel > #statuspanel-label {
+  background-color: {{ background }} !important;
   color: {{ foreground }} !important;
 }
 
@@ -75,72 +104,47 @@ menupopup,
   font-weight: normal !important;
 }
 
-/* The workspace gradient is written as inline style on these two elements,
- * so the override must target the elements themselves. Near-vertical gradient
- * so it stays visible along the sidebar strip (the bottom-right corner is
- * hidden behind web content): selection-tinted top -> background -> strong
- * accent-tinted bottom. */
+/* Start with the Omarchy accent, then let the Space tint dominate most of
+ * the sidebar and toolbar. */
+:root {
+  --omarchy-zen-space-tint: {{ accent }};
+}
+
+:root:has(zen-workspace:nth-of-type(2)[active]) {
+  --omarchy-zen-space-tint: {{ magenta }};
+}
+
+:root:has(zen-workspace:nth-of-type(3)[active]) {
+  --omarchy-zen-space-tint: {{ yellow }};
+}
+
+:root:has(zen-workspace:nth-of-type(4)[active]) {
+  --omarchy-zen-space-tint: {{ green }};
+}
+
+:root:has(zen-workspace:nth-of-type(5)[active]) {
+  --omarchy-zen-space-tint: {{ red }};
+}
+
+:root:has(zen-workspace:nth-of-type(6)[active]) {
+  --omarchy-zen-space-tint: {{ cyan }};
+}
+
+/* Target the elements on which Zen writes its inline gradient. */
 #zen-browser-background {
   --zen-main-browser-background: linear-gradient(
     170deg,
-    color-mix(in srgb, {{ selection }} 60%, {{ background }}) 0%,
-    {{ background }} 45%,
-    color-mix(in srgb, {{ accent }} 55%, {{ background }}) 100%
+    color-mix(in srgb, {{ accent }} 55%, {{ background }}) 0%,
+    color-mix(in srgb, var(--omarchy-zen-space-tint) 42%, {{ background }}) 30%,
+    color-mix(in srgb, var(--omarchy-zen-space-tint) 50%, {{ background }}) 100%
   ) !important;
 }
 
 #zen-toolbar-background {
   --zen-main-browser-background-toolbar: linear-gradient(
     170deg,
-    color-mix(in srgb, {{ selection }} 40%, {{ background }}) 0%,
-    {{ background }} 45%,
-    color-mix(in srgb, {{ accent }} 35%, {{ background }}) 100%
-  ) !important;
-}
-
-/* Per-Space variation: same gradient shape, the bottom tint rotates through
- * the theme palette by Space position. Space 1 keeps the accent (rule above). */
-:root:has(zen-workspace:nth-of-type(2)[active]) #zen-browser-background {
-  --zen-main-browser-background: linear-gradient(
-    170deg,
-    color-mix(in srgb, {{ selection }} 60%, {{ background }}) 0%,
-    {{ background }} 45%,
-    color-mix(in srgb, {{ magenta }} 55%, {{ background }}) 100%
-  ) !important;
-}
-
-:root:has(zen-workspace:nth-of-type(3)[active]) #zen-browser-background {
-  --zen-main-browser-background: linear-gradient(
-    170deg,
-    color-mix(in srgb, {{ selection }} 60%, {{ background }}) 0%,
-    {{ background }} 45%,
-    color-mix(in srgb, {{ yellow }} 55%, {{ background }}) 100%
-  ) !important;
-}
-
-:root:has(zen-workspace:nth-of-type(4)[active]) #zen-browser-background {
-  --zen-main-browser-background: linear-gradient(
-    170deg,
-    color-mix(in srgb, {{ selection }} 60%, {{ background }}) 0%,
-    {{ background }} 45%,
-    color-mix(in srgb, {{ green }} 55%, {{ background }}) 100%
-  ) !important;
-}
-
-:root:has(zen-workspace:nth-of-type(5)[active]) #zen-browser-background {
-  --zen-main-browser-background: linear-gradient(
-    170deg,
-    color-mix(in srgb, {{ selection }} 60%, {{ background }}) 0%,
-    {{ background }} 45%,
-    color-mix(in srgb, {{ red }} 55%, {{ background }}) 100%
-  ) !important;
-}
-
-:root:has(zen-workspace:nth-of-type(6)[active]) #zen-browser-background {
-  --zen-main-browser-background: linear-gradient(
-    170deg,
-    color-mix(in srgb, {{ selection }} 60%, {{ background }}) 0%,
-    {{ background }} 45%,
-    color-mix(in srgb, {{ cyan }} 55%, {{ background }}) 100%
+    color-mix(in srgb, {{ accent }} 45%, {{ background }}) 0%,
+    color-mix(in srgb, var(--omarchy-zen-space-tint) 36%, {{ background }}) 30%,
+    color-mix(in srgb, var(--omarchy-zen-space-tint) 42%, {{ background }}) 100%
   ) !important;
 }

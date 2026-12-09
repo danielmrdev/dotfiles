@@ -76,7 +76,21 @@
           "id": "omarchy.keyboard-layout"
         },
         {
-          "id": "daniel.tray"
+          "hidden": [
+            "Nextcloud"
+          ],
+          "id": "omarchy.tray"
+        },
+        {
+          "id": "danielmrdev.nextcloud",
+          "remoteData": true
+        },
+        {
+          "id": "rfdegroot.omaremote",
+          "windowConnections": []
+        },
+        {
+          "id": "omarchy.camera"
         },
         {
           "id": "danielmrdev.da-tracking"
@@ -86,6 +100,9 @@
         },
         {
           "id": "jankeesvw.meeting-recorder"
+        },
+        {
+          "id": "omarchy.monitor"
         },
         {
           "id": "danielmrdev.omarchy-keychron-mouse",
@@ -120,6 +137,9 @@
           "id": "omarchy.network"
         },
         {
+          "id": "omarchy.mv7plus"
+        },
+        {
           "id": "omarchy.audio"
         },
         {
@@ -138,24 +158,14 @@
     },
     "position": "top"
   },
-  "cloneSourceRestores": [
-    "io.github.sirjul1337.lock-explorer"
-  ],
-  "disabledPlugins": [
-    "omarchy.lock"
-  ],
+  "dock": {
+    "visibility": "hidden"
+  },
   "idle": {
     "lock": 300,
     "screensaver": 150
   },
   "plugins": [
-    {
-      "design": "weather",
-      "id": "io.github.sirjul1337.lock-explorer",
-      "openAs": "panel",
-      "tourSeen": true,
-      "unlock": "zoom"
-    },
     {
       "id": "io.github.smoothpixels.cursor-accent"
     },

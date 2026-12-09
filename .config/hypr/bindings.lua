@@ -42,6 +42,7 @@ hl.unbind("SUPER + COMMA")
 hl.unbind("SUPER + SHIFT + S")
 
 o.rebind("SUPER + SHIFT + T", "T3 Code", { launch = "t3code.desktop" })
+o.bind("SUPER + SHIFT + R", "OMARemote", { launch = "omaremote.desktop" })
 o.bind("SUPER + CTRL + ALT + Y", "Restart Espanso", "espanso restart")
 o.bind("SUPER + CTRL + ALT + N", "Simple Note", "omarchy-shell danielmrdev.simplenote.editor toggle")
 
@@ -63,6 +64,6 @@ o.window("com.thisisgm.flea.picker", { tag = "+floating-window" })
 -- Dictation keys from before Alt + Space and Right Alt became the defaults.
 -- Remove these lines to give the keys back to applications.
 if o.dictation_installed and o.dictation_installed() then
-  o.bind("SUPER + CTRL + X", "Toggle dictation", "omarchy-dictation toggle")
+  o.rebind("SUPER + CTRL + X", "Toggle dictation", "omarchy-dictation toggle")
   o.bind_hold("F9", "Start dictation (push-to-talk)", "omarchy-dictation start", "Stop dictation (push-to-talk)", "omarchy-dictation stop")
 end
